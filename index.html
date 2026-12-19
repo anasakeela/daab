@@ -87,7 +87,7 @@ nav button.on{color:var(--p);font-weight:600}
 .play{width:44px;height:44px;border-radius:50%;background:var(--p);color:#fff;display:grid;place-items:center;flex:none}
 .play.on{background:var(--bad)}
 .play svg{width:18px;height:18px}
-.tm{font-family:Alexandria;direction:ltr;font-size:14px;color:var(--mut);flex:none}
+.tm{font-family:Alexandria;direction:ltr;font-size:13px;color:var(--mut);flex:none}
 .add{width:44px;height:44px;border-radius:14px;background:var(--p);color:#fff;font-size:26px;line-height:1}
 .mx{overflow-x:auto}
 .mx table{border-collapse:collapse;width:100%;font-size:14px}
@@ -178,7 +178,7 @@ const TPL=[
  ['health','🚶','المشي يومياً','timer',30],['health','💧','شرب الماء','counter',8],['health','🏃','ممارسة الرياضة','timer',20],['health','😴','النوم مبكراً','check',1],
  ['prod','📚','قراءة كتاب','timer',20],['prod','🗓️','التخطيط لليوم','check',1],['prod','🧠','تعلم مهارة أو لغة','timer',15],['prod','📵','تقليل وقت الهاتف','check',1],
  ['soc','🤝','صلة الرحم','check',1],['soc','👨‍👩‍👧','وقت عائلي بدون شاشات','timer',30]];
-const DEF=[1,2,0,5,6,9,10,8];
+const DEF=[1,2,0,5,9,6,10,8];
 const TABS=[['today','اليوم','<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'],['tasks','المهام','<path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/>'],['together','معاً','<circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15 14.5c3 0 6 2 6 5"/>'],['notes','الملاحظات','<path d="M5 3h10l4 4v14H5z"/><path d="M9 11h6M9 15h6M9 7h3"/>'],['progress','التقدم','<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'],['cal','التقويم','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>']];
 const svg=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const PLAY=svg('<path d="M7 4l13 8-13 8z" fill="currentColor"/>'),PAUSE=svg('<path d="M8 4v16M16 4v16" stroke-width="3.5"/>');
@@ -203,6 +203,7 @@ try{if('serviceWorker'in navigator&&location.protocol==='https:'&&location.hostn
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!S)S={user:null,habits:[],logs:{},tasks:[],rewards:[],notes:{},ch:[],run:null,sent:{},snz:{}};}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 load();
+if(S.habits&&!S.ord1){const T=['قراءة ورد من القرآن','المشي يومياً','قراءة كتاب'],g=T.map(t=>S.habits.find(h=>h.title===t)).filter(Boolean);if(g.length>1){const at=S.habits.indexOf(g[0]);const rest=S.habits.filter(h=>!g.includes(h));rest.splice(Math.min(at,rest.length),0,...g);S.habits=rest}S.ord1=1;save()}
 if(S.user&&!COLORS.some(c=>c[1]===S.user.color))S.user.color=COLORS[0][1];
 let tab='today',taskF='all',calM=new Date(),noteK=TD();
 try{const t=location.hash.slice(1);if(TABS.some(x=>x[0]===t))tab=t}catch(e){}
@@ -230,8 +231,8 @@ function left(){const n=new Date(),m=new Date(n);m.setHours(24,0,0,0);return fse
 function habitCard(h){const L=lg(TD(),h.id),run=S.run&&S.run.id===h.id;let c='';
  if(h.type==='check')c=`<button class="chk ${L.done?'on':''}" data-act="tog" data-id="${h.id}" aria-label="إنجاز ${esc(h.title)}">${L.done?'✓':''}</button>`;
  else if(h.type==='counter')c=`<div class="cnt"><button data-act="dec" data-id="${h.id}" aria-label="إنقاص">−</button><b>${L.v||0}/${h.target}</b><button data-act="inc" data-id="${h.id}" aria-label="زيادة">+</button></div>`;
- else c=`<span class="tm" id="t-${h.id}">${fsec(runSec(h))}</span><button class="play ${run?'on':''}" data-act="tim" data-id="${h.id}" aria-label="${run?'إيقاف':'تشغيل'} المؤقت">${run?PAUSE:PLAY}</button>`;
- const sub=[CATS[h.cat],h.type==='timer'?`الهدف ${h.target} د`:h.type==='counter'?`الهدف ${h.target}`:'',h.reminder?'⏰ '+h.reminder:''].filter(Boolean).join(' • ');
+ else c=`<span class="tm" id="t-${h.id}">${fsec(runSec(h))}</span><button class="play ${run?'on':''}" data-act="tim" data-id="${h.id}" aria-label="${run?'إيقاف':'تشغيل'} المؤقت">${run?PAUSE:PLAY}</button><button class="chk ${L.done?'on':''}" data-act="tog" data-id="${h.id}" aria-label="تم ${esc(h.title)}">${L.done?'✓':''}</button>`;
+ const sub=[h.type==='timer'?'':CATS[h.cat],h.type==='timer'?`الهدف ${h.target} د`:h.type==='counter'?`الهدف ${h.target}`:'',h.reminder?'⏰ '+h.reminder:''].filter(Boolean).join(' • ');
  return`<div class="hab ${L.done?'done':''}" data-act="open" data-id="${h.id}"><span class="ic">${esc(h.icon)}</span><span class="t"><b>${esc(h.title)}</b><span class="mut">${sub}</span></span>${c}</div>`}
 
 function vToday(){const t=TD(),hs=S.habits.filter(h=>sched(h,t)),d=hs.filter(h=>lg(t,h.id).done).length,p=hs.length?Math.round(d/hs.length*100):0,[g,q]=greet();
@@ -364,7 +365,7 @@ function showCopy(txt){sheet(`<h2>انسخ النص</h2><textarea rows="8" reado
 function act(b){const a=b.dataset.act,id=b.dataset.id,h=S.habits.find(x=>x.id===id),t=TD();
  switch(a){
  case'tab':tab=id;try{history.replaceState(null,'','#'+id)}catch(e){}scrollTo(0,0);break;
- case'tog':setDone(h,!lg(t,id).done);break;
+ case'tog':{const on=!lg(t,id).done;if(on&&S.run&&S.run.id===id)stopRun();setDone(h,on);if(on)toast(`أحسنت! «${esc(h.title)}» ✓`);break}
  case'inc':{const L=lg(t,id,true);L.v=(L.v||0)+1;if(L.v>=h.target&&!L.done){L.done=true;toast(`أحسنت! أكملت «${esc(h.title)}» ✓`)}save();checkRewards();break}
  case'dec':{const L=lg(t,id,true);L.v=Math.max(0,(L.v||0)-1);if(L.v<h.target)L.done=false;save();checkRewards();break}
  case'tim':{const was=S.run&&S.run.id===id;stopRun();if(!was)S.run={id,t:Date.now(),k:t};save();break}
