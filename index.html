@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>أجندة</title>
 <meta name="claude:search" content="أجندة: تطبيق عربي لمتابعة العادات اليومية والمهام واليوميات. يضيف المستخدم عادات بمربع إنجاز أو مؤقت أو عداد، ويرى مصفوفة الأسبوع ونسب الالتزام والتقويم الشهري، ويكافئ نفسه عند اكتمال يومه. ألوان عسلية دافئة وخطوط عربية. يشبه تطبيقات تتبع العادات مثل Habitica وStreaks.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2f6fd1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="أجندة">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800&family=Readex+Pro:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -189,7 +195,9 @@ const fsec=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60
 const fdur=s=>{const m=Math.round(s/60);return m<60?m+' د':Math.floor(m/60)+' س '+(m%60)+' د'};
 const fdate=k=>{const d=pd(k);return WD[d.getDay()]+' '+d.getDate()+' '+MONTHS[d.getMonth()]};
 
-let S;
+let S,inst=null;const SITE='https://anasakeela.github.io/ajenda/';
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e});
+try{if('serviceWorker'in navigator&&location.protocol==='https:'&&location.hostname.endsWith('github.io'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!S)S={user:null,habits:[],logs:{},tasks:[],rewards:[],notes:{},ch:[],run:null,sent:{},snz:{}};}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 load();
@@ -237,7 +245,7 @@ function vToday(){const t=TD(),hs=S.habits.filter(h=>sched(h,t)),d=hs.filter(h=>
  <section class="sec card"><div class="row"><h2 style="font-size:19px">مكافآت اليوم</h2><span class="sp"></span><button class="btn ghost" data-act="addR">+ مكافأة</button></div>
  ${S.rewards.map(r=>{const o=p>=r.pct;return`<div class="rw ${o?'open':''}"><span class="lk">${o?'🎉':'🔒'}</span><span class="sp"><b>${esc(r.title)}</b><br><span class="mut">${o?'مفتوحة، استمتع بها!':`تُفتح عند ${r.pct}% (أنت الآن ${p}%)`}</span></span><button class="x" data-act="delR" data-id="${r.id}" aria-label="حذف">✕</button></div>`}).join('')||'<p class="mut">اكتب مكافأة تشجّعك (قهوة، فيلم، استراحة) واربطها بنسبة إنجاز.</p>'}</section>
  ${foot()}`}
-const foot=()=>`<div class="foot">إعداد أ. أنس حسام عكيلة – غزة، فلسطين<br>جميع الحقوق محفوظة © ${new Date().getFullYear()}</div>`;
+const foot=()=>`<div class="row" style="margin-top:28px;gap:8px;flex-wrap:wrap"><button class="btn ghost sp" data-act="share">📤 أرسله لصديق</button><button class="btn ghost sp" data-act="install">📲 ثبّته على جوالك</button><button class="btn ghost sp" data-act="fb">💬 أرسل ملاحظاتك</button></div><div class="foot">إعداد أ. أنس حسام عكيلة – غزة، فلسطين<br>جميع الحقوق محفوظة © ${new Date().getFullYear()}</div>`;
 
 function vTasks(){const t=TD(),P={3:'عالية',2:'متوسطة',1:'منخفضة'};let L=S.tasks.slice();if(taskF==='today')L=L.filter(x=>!x.done&&x.due&&x.due<=t);if(taskF==='done')L=L.filter(x=>x.done);if(taskF==='all')L=L.filter(x=>!x.done);
  L.sort((a,b)=>b.prio-a.prio||(a.due||'9').localeCompare(b.due||'9'));
@@ -363,6 +371,17 @@ function act(b){const a=b.dataset.act,id=b.dataset.id,h=S.habits.find(x=>x.id===
  case'undo':setDone(h,false);openHabit(id);break;
  case'snz':{const d=new Date(Date.now()+15*6e4);S.snz[id]=hm(d);save();toast('سأذكّرك بعد 15 دقيقة');return}
  case'editH':editHabit(h,false);return;
+ case'share':{const txt='جرّب تطبيق «أجندة» لمتابعة عاداتك اليومية ومهامك ويومياتك 🌱';try{if(navigator.share){navigator.share({title:'أجندة',text:txt,url:SITE}).catch(()=>{});return}}catch(e){}
+  sheet(`<h2>أرسله لصديق</h2><p class="mut">شارك رابط التطبيق مع من تحب:</p><p dir="ltr" style="text-align:center;font-weight:600;word-break:break-all">${SITE}</p><a class="btn" style="display:block;text-align:center;text-decoration:none;background:#25a244" href="https://wa.me/?text=${encodeURIComponent(txt+'\n'+SITE)}" target="_blank" rel="noopener">إرسال عبر واتساب</a><button class="btn ghost" style="width:100%;margin-top:8px" data-act="cpl">نسخ الرابط</button>`);return}
+ case'cpl':copy(SITE,'نُسخ الرابط ✓');return;
+ case'fb':{sheet(`<h2>أرسل ملاحظاتك</h2><p class="mut">رأيك يساعد في تحسين «أجندة». اكتب اقتراحك أو المشكلة التي واجهتك، وتصل رسالتك إلى معدّ التطبيق عبر واتساب.</p><textarea id="fbt" rows="6" placeholder="اكتب ملاحظتك هنا…"></textarea><a id="fba" class="btn" style="display:block;text-align:center;text-decoration:none;background:#25a244;margin-top:10px" href="#" target="_blank" rel="noopener">إرسال عبر واتساب</a><p class="mut" style="text-align:center;margin-top:10px">أو راسل مباشرة: <span dir="ltr">+970 597 198 376</span></p>`);
+  const t=$('#fbt'),a=$('#fba'),up=()=>{a.href='https://wa.me/970597198376?text='+encodeURIComponent('ملاحظة على تطبيق أجندة:\n'+t.value.trim())};up();t.oninput=up;return}
+ case'install':{if(matchMedia('(display-mode: standalone)').matches||navigator.standalone){toast('التطبيق مثبّت على جهازك ✓');return}
+  if(inst){inst.prompt();inst.userChoice.then(r=>{if(r.outcome==='accepted')toast('تم تثبيت أجندة 🎉');inst=null}).catch(()=>{});return}
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),onSite=location.hostname.endsWith('github.io');
+  sheet(`<h2>ثبّته على جوالك</h2>${onSite?'':`<p>افتح التطبيق أولاً من موقعه على الجوال:</p><p dir="ltr" style="text-align:center;font-weight:600">${SITE}</p><a class="btn" style="display:block;text-align:center;text-decoration:none" href="${SITE}" target="_blank" rel="noopener">فتح موقع التطبيق</a><p class="mut" style="margin-top:14px">ثم اتبع الخطوات:</p>`}
+  ${ios?`<ol style="line-height:2.2;padding-inline-start:20px"><li>افتح الرابط في متصفح <b>Safari</b></li><li>اضغط زر المشاركة <b>⬆️</b> أسفل الشاشة</li><li>اختر <b>«إضافة إلى الشاشة الرئيسية»</b></li><li>اضغط <b>«إضافة»</b></li></ol>`:`<ol style="line-height:2.2;padding-inline-start:20px"><li>افتح الرابط في متصفح <b>Chrome</b></li><li>اضغط النقاط الثلاث <b>⋮</b> أعلى الشاشة</li><li>اختر <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b></li></ol>`}
+  <p class="mut">بعدها تجد أيقونة «أجندة» بين تطبيقاتك، ويفتح كتطبيق مستقل.</p>`);return}
  case'ics':{const ics=icsText(h);sheet(`<h2>تصدير إلى التقويم</h2><p class="mut">انسخ النص، واحفظه في ملف باسم <b>${esc(h.title)}.ics</b> ثم افتحه، فيُضاف إلى تقويم Apple أو Google أو Outlook.</p><textarea rows="9" readonly dir="ltr">${esc(ics)}</textarea><button class="btn" style="width:100%;margin-top:10px" data-act="icsC" data-id="${id}">نسخ النص</button>`);return}
  case'icsC':copy(icsText(h),'نُسخ نص ملف التقويم');return;
  case'name':sheet(`<h2>تعديل الاسم</h2><form id="nf"><input id="nn" value="${esc(S.user.name)}" maxlength="30" required><div class="av">${AV.map(a=>`<button type="button" class="${a===S.user.avatar?'on':''}" data-act="av" data-id="${a}">${a}</button>`).join('')}</div><button class="btn" style="width:100%">حفظ</button></form>`);return;
