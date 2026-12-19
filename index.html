@@ -95,7 +95,10 @@ nav button.on{color:var(--p);font-weight:600}
 .mx td{text-align:center;padding:5px 3px;border-top:1px solid var(--line)}
 .mx td:first-child{text-align:start;white-space:nowrap;padding-inline-end:10px}
 .c{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;font-size:14px;font-weight:700}
-.c.y{background:var(--ok);color:#fff}.c.n{background:var(--bad);color:#fff}.c.o{border:2px solid var(--line)}.c.x{color:var(--line)}
+.c.y{background:var(--ok);color:#fff}.c.n{background:var(--bad);color:#fff}.c.o{border:2px solid var(--line)}.c.x{color:var(--line)}.c.s{background:#efe6d6;color:#8a7350}
+.hab.skp{background:color-mix(in srgb,#efe6d6 55%,var(--card));border-color:#e6dac4}
+.why{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:16px 0}.why button{width:70px;height:70px;border-radius:50%;background:#f4ede1;color:#5f4b2c;font-weight:600;font-size:13px;line-height:1.3;padding:4px}
+.dline{font-size:13px;opacity:.9;margin-top:2px}.boost{position:relative;z-index:1;font-size:14px;background:rgba(255,255,255,.16);border-radius:12px;padding:7px 12px;margin:10px 0 14px;line-height:1.6}
 .rw{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:var(--soft);margin-top:8px}
 .rw .lk{font-size:24px}
 .rw.open{background:color-mix(in srgb,var(--warn) 22%,var(--card))}
@@ -225,17 +228,21 @@ const sched=(h,k)=>!h.archived&&h.created<=k&&h.days.includes(pd(k).getDay());
 const active=()=>S.habits.filter(h=>!h.archived);
 function dayPct(k){const hs=S.habits.filter(h=>sched(h,k));if(!hs.length)return null;return Math.round(hs.filter(h=>lg(k,h.id).done).length/hs.length*100)}
 function runSec(h){const L=lg(TD(),h.id);let s=L.sec||0;if(S.run&&S.run.id===h.id)s+=(Date.now()-S.run.t)/1000;return s}
-function hStats(h){let c=0,m=0,sec=0,n=0,k=h.created,t=TD(),i=0,cur=0;for(;k<=t&&i<800;k=addD(k,1),i++){const L=lg(k,h.id);sec+=L.sec||0;n+=L.n||0;if(!sched(h,k))continue;if(L.done)c++;else if(k<t)m++}
- for(k=t,i=0;i<800&&k>=h.created;k=addD(k,-1),i++){if(!sched(h,k))continue;if(lg(k,h.id).done)cur++;else if(k<t)break}
- return{c,m,pct:c+m?Math.round(c/(c+m)*100):0,sec,n,avg:n?sec/n:0,cur}}
+function hStats(h){let sk=0,c=0,m=0,sec=0,n=0,k=h.created,t=TD(),i=0,cur=0;for(;k<=t&&i<800;k=addD(k,1),i++){const L=lg(k,h.id);sec+=L.sec||0;n+=L.n||0;if(!sched(h,k))continue;if(L.done)c++;else if(L.skip)sk++;else if(k<t)m++}
+ for(k=t,i=0;i<800&&k>=h.created;k=addD(k,-1),i++){if(!sched(h,k))continue;const Lq=lg(k,h.id);if(Lq.done)cur++;else if(Lq.skip)continue;else if(k<t)break}
+ return{sk,c,m,pct:c+m?Math.round(c/(c+m)*100):0,sec,n,avg:n?sec/n:0,cur}}
 function streaks(){const ks=S.habits.map(h=>h.created).sort();if(!ks.length)return{cur:0,best:0};let best=0,run=0,t=TD();for(let k=ks[0],i=0;k<=t&&i<800;k=addD(k,1),i++){const p=dayPct(k);if(p===null)continue;if(p===100){run++;best=Math.max(best,run)}else if(k<t)run=0}
  let cur=0;for(let k=t,i=0;i<800;k=addD(k,-1),i++){const p=dayPct(k);if(p===null){if(k<ks[0])break;continue}if(p===100)cur++;else if(k<t)break}return{cur,best}}
-function setDone(h,on){const L=lg(TD(),h.id,true);L.done=on;if(!on&&h.type==='counter'&&L.v>=h.target)L.v=Math.max(0,h.target-1);save();checkRewards()}
+function setDone(h,on){const L=lg(TD(),h.id,true);L.done=on;if(on)delete L.skip;if(!on&&h.type==='counter'&&L.v>=h.target)L.v=Math.max(0,h.target-1);save();checkRewards()}
 function stopRun(){if(!S.run)return;const h=S.habits.find(x=>x.id===S.run.id),k=S.run.k||TD();if(h){const L=lg(k,h.id,true);L.sec=(L.sec||0)+(Date.now()-S.run.t)/1000;L.n=(L.n||0)+1;if(L.sec>=h.target*60)L.done=true}S.run=null;save();checkRewards()}
 let lastPct=null;
 function checkRewards(){const p=dayPct(TD())||0;if(lastPct!==null)S.rewards.forEach(r=>{if(p>=r.pct&&lastPct<r.pct)toast(`🎉 فُتحت مكافأتك: ${esc(r.title)}`)});lastPct=p}
 
 function greet(){const h=new Date().getHours(),n=esc(S.user.name);if(h>=5&&h<12)return[`صباح الخير، ${n} ☀️`,'بداية يومك تحدد مساره'];if(h>=12&&h<17)return[`طاب يومك، ${n} 🌤️`,'خطوة صغيرة كل يوم تصنع فارقاً'];return[`مساء الخير، ${n} 🌙`,'الاستمرارية أهم من المثالية']}
+const BOOST=['«أحبُّ الأعمال إلى الله أدومُها وإن قلّ»','﴿فَإِنَّ مَعَ الْعُسْرِ يُسْرًا﴾','«احرص على ما ينفعك، واستعن بالله ولا تعجز»','﴿وَالَّذِينَ جَاهَدُوا فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا﴾','﴿وَأَن لَّيْسَ لِلْإِنسَانِ إِلَّا مَا سَعَىٰ﴾','﴿فَإِذَا فَرَغْتَ فَانصَبْ﴾','قليلٌ دائم خيرٌ من كثيرٍ منقطع.','لا تكسر السلسلة اليوم، ولو بخطوة صغيرة.','ابدأ بأسهل عادة، والباقي يتبعها.','يومٌ فائت لا يُلغي أسبوعاً من الالتزام.','أصلح نيّتك، يبارك الله في وقتك.','أنت اليوم أقرب لهدفك مما كنت بالأمس.','لا تنتظر الحماس، ابدأ فيأتيك.','خمس دقائق صادقة خيرٌ من ساعة مؤجلة.','الاستمرارية أهم من المثالية.','كل إنجاز صغير لبنة في بناء كبير.'];
+const boost=()=>{const d=new Date();return BOOST[Math.floor((d-new Date(d.getFullYear(),0,0))/864e5)%BOOST.length]};
+function dateLine(){const d=new Date();let g='',h='';try{g=new Intl.DateTimeFormat('ar-u-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(d)}catch(e){g=fdate(TD())}try{h=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'long',year:'numeric'}).format(d)}catch(e){}return esc(g)+(h?' • '+esc(h):'')}
+const SKIP={tired:['تعب','راحتك أولاً، غداً نبدأ من جديد.'],busy:['انشغال','المهم ألا تتوقف، لا بأس باستراحة قصيرة.'],ext:['ظرف خارجي','الظروف ليست بيدك، وأنت تبذل ما تستطيع.'],forgot:['نسيان','يحدث للجميع، سنتذكرها معاً غداً.'],none:['','لا بأس، يوم آخر أفضل.']};
 const tasksLeft=()=>S.tasks.filter(t=>!t.done&&t.due&&t.due<=TD()).length;
 function left(){const n=new Date(),m=new Date(n);m.setHours(24,0,0,0);return fsec((m-n)/1000)}
 
@@ -244,13 +251,13 @@ function habitCard(h){const L=lg(TD(),h.id),run=S.run&&S.run.id===h.id;let c='';
  else if(h.type==='counter')c=`<div class="cnt"><button data-act="dec" data-id="${h.id}" aria-label="إنقاص">−</button><b>${L.v||0}/${h.target}</b><button data-act="inc" data-id="${h.id}" aria-label="زيادة">+</button></div>`;
  else c=`<span class="tm" id="t-${h.id}">${fsec(runSec(h))}</span><button class="play ${run?'on':''}" data-act="tim" data-id="${h.id}" aria-label="${run?'إيقاف':'تشغيل'} المؤقت">${run?PAUSE:PLAY}</button><button class="chk ${L.done?'on':''}" data-act="tog" data-id="${h.id}" aria-label="تم ${esc(h.title)}">${L.done?'✓':''}</button>`;
  const sub=[h.type==='timer'?'':CATS[h.cat],h.type==='timer'?`الهدف ${h.target} د`:h.type==='counter'?`الهدف ${h.target}`:'',h.reminder?'⏰ '+h.reminder:''].filter(Boolean).join(' • ');
- return`<div class="hab ${L.done?'done':''}" data-act="open" data-id="${h.id}"><span class="ic">${esc(h.icon)}</span><span class="t"><b>${esc(h.title)}</b><span class="mut">${sub}</span></span>${c}</div>`}
+ const sk=!L.done&&L.skip;return`<div class="hab ${L.done?'done':''} ${sk?'skp':''}" data-act="open" data-id="${h.id}"><span class="ic">${esc(h.icon)}</span><span class="t"><b>${esc(h.title)}</b><span class="mut">${sk?'تخطّيتها اليوم'+(SKIP[L.skip]&&SKIP[L.skip][0]?' • '+SKIP[L.skip][0]:''):sub}</span></span>${c}</div>`}
 
 function vToday(){const t=TD(),hs=S.habits.filter(h=>sched(h,t)),d=hs.filter(h=>lg(t,h.id).done).length,p=hs.length?Math.round(d/hs.length*100):0,[g,q]=greet();
  const rest=active().filter(h=>!sched(h,t));
  const days=[...Array(7)].map((_,i)=>addD(t,i-6));
- const mx=active().map(h=>`<tr><td>${esc(h.icon)} ${esc(h.title)}</td>${days.map(k=>{if(!sched(h,k))return'<td><span class="c x">—</span></td>';const dn=lg(k,h.id).done;return`<td><span class="c ${dn?'y':k<t?'n':'o'}">${dn?'✓':k<t?'✗':''}</span></td>`}).join('')}</tr>`).join('');
- return`<section class="hero"><div class="row" style="position:relative;z-index:1"><h1 class="sp">${g}</h1><button class="ib" style="background:rgba(255,255,255,.18);border:0;color:#fff" data-act="name" aria-label="تعديل الاسم">${svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>')}</button></div><div class="q">«${q}»</div><div class="clock"><div><small>الوقت المتبقي اليوم</small><b id="left">${left()}</b></div><div><small>المتبقي من العادات</small><b>${hs.length-d}</b></div><div><small>مهام اليوم المتبقية</small><b>${tasksLeft()}</b></div></div></section>
+ const mx=active().map(h=>`<tr><td>${esc(h.icon)} ${esc(h.title)}</td>${days.map(k=>{if(!sched(h,k))return'<td><span class="c x">—</span></td>';const Lm=lg(k,h.id),dn=Lm.done;return dn?'<td><span class="c y">✓</span></td>':Lm.skip?'<td><span class="c s" title="تخطٍّ">–</span></td>':`<td><span class="c ${k<t?'n':'o'}">${k<t?'✗':''}</span></td>`}).join('')}</tr>`).join('');
+ return`<section class="hero"><div class="row" style="position:relative;z-index:1"><h1 class="sp">${g}</h1><button class="ib" style="background:rgba(255,255,255,.18);border:0;color:#fff" data-act="name" aria-label="تعديل الاسم">${svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>')}</button></div><div class="dline">${dateLine()}</div><div class="boost">${boost()}</div><div class="clock"><div><small>الوقت المتبقي اليوم</small><b id="left">${left()}</b></div><div><small>المتبقي من العادات</small><b>${hs.length-d}</b></div><div><small>مهام اليوم المتبقية</small><b>${tasksLeft()}</b></div></div></section>
  <section class="sec"><div class="row"><h2>عاداتي اليوم</h2><span class="sp"></span><button class="add" data-act="addH" aria-label="إضافة عادة">+</button></div>
  <div class="row mut" style="margin-top:8px"><span>${d} من ${hs.length} مكتملة اليوم</span><span class="sp"></span><b style="color:var(--ok)">${p}%</b></div><div class="bar"><i style="width:${p}%"></i></div>
  ${hs.map(habitCard).join('')||'<p class="mut">لا توجد عادات لليوم. اضغط + لإضافة أول عادة.</p>'}
@@ -284,10 +291,14 @@ function vNotes(){const n=S.notes[noteK]||{},M=['😞','😕','😐','🙂','�
  <label class="fl"><span>أفكار وملاحظات</span><textarea id="ntx" rows="6" placeholder="اكتب ما يدور في بالك…">${esc(n.text||'')}</textarea></label></div>
  ${ks.length?`<h3 class="sec" style="font-size:18px">اليوميات السابقة</h3>${ks.map(k=>{const x=S.notes[k];return`<button class="tpl" data-act="openN" data-id="${k}"><span>${x.mood?M[x.mood-1]:'📝'}</span><span class="sp"><b style="font-weight:500">${fdate(k)}</b><br><span class="mut">${esc((x.text||x.g?.filter(Boolean).join('، ')||'').slice(0,70))}</span></span></button>`}).join('')}`:''}${foot()}`}
 
+function skipTip(){const t=TD(),cnt={},per={};for(let i=0;i<30;i++){const k=addD(t,-i),d=S.logs[k];if(!d)continue;for(const id in d){const r=d[id].skip;if(!r||r==='none'||d[id].done)continue;cnt[r]=(cnt[r]||0)+1;per[r]=per[r]||{};per[r][id]=(per[r][id]||0)+1}}
+ const top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];if(!top||cnt[top]<3)return'';const hid=Object.keys(per[top]).sort((a,b)=>per[top][b]-per[top][a])[0],h=S.habits.find(x=>x.id===hid);if(!h)return'';const n=esc(h.title);
+ const M={forgot:[`يبدو أن «${n}» تفلت منك أحياناً. ${h.reminder?`هل نجرّب نقل تذكيرها من ${h.reminder} إلى وقت آخر، كالصباح؟`:'ما رأيك أن نضيف لها تذكيراً في وقت ثابت؟'}`,'ضبط التذكير'],busy:[`الانشغال يزاحم «${n}» هذه الأيام. ما رأيك بتقليل الهدف ${h.type==='check'?'إلى أيام أقل':'إلى النصف'} هذا الأسبوع؟`,h.type==='check'?'تعديل الأيام':'قلّل الهدف للنصف'],tired:[`التعب يتكرر مع «${n}». ربما يحتاج جسمك نوماً أبكر، أو نقلها لوقت نشاطك.`,'تعديل الوقت'],ext:[`الظروف الخارجية ليست بيدك، وأنت تبذل ما تستطيع. يومٌ فائت لا يُلغي التزامك.`,'']};const [tx,bt]=M[top];
+ return`<div class="card" style="margin-top:12px;background:#fbf6ec;border-color:#efe2c8"><b>💡 ملاحظة لطيفة</b><p style="margin:6px 0 ${bt?'10px':'0'}">${tx}</p>${bt?`<button class="btn ghost" data-act="${top==='busy'&&h.type!=='check'?'tipAct':'editH'}" data-id="${h.id}">${bt}</button>`:''}</div>`}
 function vProgress(){const t=TD(),st=streaks(),hs=active(),w=[...Array(7)].map((_,i)=>addD(t,i-6)),mo=[...Array(30)].map((_,i)=>addD(t,i-29));
  const avg=a=>{const v=a.map(dayPct).filter(x=>x!==null);return v.length?Math.round(v.reduce((s,x)=>s+x,0)/v.length):0};
  const col=p=>p===null?'var(--soft)':p===100?'var(--ok)':p>=50?'var(--warn)':'var(--bad)';
- return`<h2 style="font-size:24px">التقدم</h2>
+ const tp=skipTip();return`<h2 style="font-size:24px">التقدم</h2>${tp}
  <div class="big" style="margin-top:12px"><div><b>${avg(w)}%</b><span class="mut">التزام الأسبوع</span></div><div><b>${avg(mo)}%</b><span class="mut">التزام الشهر</span></div><div><b>${st.best}</b><span class="mut">أطول سلسلة 🔥</span></div></div>
  <p class="mut" style="text-align:center;margin:8px 0 0">السلسلة الحالية: ${st.cur} يوم بإنجاز كامل</p>
  <div class="card sec"><h3 style="font-size:18px">آخر 7 أيام</h3>${w.map(k=>{const p=dayPct(k);return`<div class="hb"><span>${WD[pd(k).getDay()]}</span><div class="bar"><i style="width:${p||0}%;background:${col(p)}"></i></div><b>${p===null?'—':p+'%'}</b></div>`}).join('')}</div>
@@ -321,10 +332,10 @@ function ring(p){const r=54,c=2*Math.PI*r;return`<svg class="ring" viewBox="0 0 
 function openHabit(id){const h=S.habits.find(x=>x.id===id),s=hStats(h),dn=lg(TD(),id).done,sc=sched(h,TD());
  sheet(`<div class="row"><span class="ic" style="font-size:30px">${esc(h.icon)}</span><h2 class="sp" style="margin:0">${esc(h.title)}</h2><button class="btn ghost" data-act="editH" data-id="${id}">تعديل</button></div>
  <p class="mut">${CATS[h.cat]} • ${h.days.length===7?'يومياً':h.days.map(d=>WD[d]).join('، ')}${h.reminder?' • ⏰ '+h.reminder:''}</p>${ring(s.pct)}
- <div class="stats"><div><b class="g">${s.c}</b>مكتملة</div><div><b class="r">${s.m}</b>فائتة</div><div><b>${fdur(s.sec)}</b>إجمالي الوقت</div><div><b>${s.n?fdur(s.avg):'—'}</b>متوسط الجلسة</div></div>
+ <div class="stats"><div><b class="g">${s.c}</b>مكتملة</div><div><b class="r">${s.m}</b>فائتة${s.sk?` <span class="mut">• ${s.sk} تخطٍّ</span>`:''}</div><div><b>${fdur(s.sec)}</b>إجمالي الوقت</div><div><b>${s.n?fdur(s.avg):'—'}</b>متوسط الجلسة</div></div>
  <p class="mut" style="text-align:center">السلسلة الحالية: ${s.cur} 🔥</p>
  <div class="card" style="margin-bottom:12px"><b>⏰ التذكير والتقويم</b>${h.reminder?`<p class="mut" style="margin:4px 0 10px">تذكير يومي الساعة ${h.reminder}</p><div class="row" style="flex-wrap:wrap"><a class="btn ghost sp" style="text-align:center;text-decoration:none" href="${gcal(h)}" target="_blank" rel="noopener">تقويم Google</a><button class="btn ghost sp" data-act="ics" data-id="${id}">ملف ‎.ics (Apple)</button></div>`:`<p class="mut" style="margin:4px 0 0">لا يوجد وقت تذكير. اضغط «تعديل» لإضافته، ثم صدّره إلى تقويمك.</p>`}</div>
- ${sc?(dn?`<button class="btn ghost" style="width:100%" data-act="undo" data-id="${id}">تم الإنجاز اليوم • تراجع</button>`:`<button class="btn" style="width:100%;font-size:18px;background:var(--ok)" data-act="doneH" data-id="${id}">أنجزت اليوم ✓</button>`):'<p class="mut" style="text-align:center">هذه العادة ليست مجدولة اليوم.</p>'}`)}
+ ${sc?(dn?`<button class="btn ghost" style="width:100%" data-act="undo" data-id="${id}">تم الإنجاز اليوم • تراجع</button>`:`<button class="btn" style="width:100%;font-size:18px;background:var(--ok)" data-act="doneH" data-id="${id}">أنجزت اليوم ✓</button>${lg(TD(),id).skip?`<button class="btn ghost" style="width:100%;margin-top:8px" data-act="unskip" data-id="${id}">إلغاء التخطي</button>`:`<button class="btn ghost" style="width:100%;margin-top:8px;color:var(--mut)" data-act="skip" data-id="${id}">تخطٍّ اليوم</button>`}`):'<p class="mut" style="text-align:center">هذه العادة ليست مجدولة اليوم.</p>'}`)}
 
 function editHabit(h,isNew){const f={...h,days:[...h.days]};
  const draw=()=>sheet(`<h2>${isNew?'عادة جديدة':'تعديل العادة'}</h2>
@@ -385,6 +396,10 @@ function act(b){const a=b.dataset.act,id=b.dataset.id,h=S.habits.find(x=>x.id===
  case'open':openHabit(id);return;
  case'doneH':case'ndone':if(h){setDone(h,true);if(a==='doneH')openHabit(id)}break;
  case'undo':setDone(h,false);openHabit(id);break;
+ case'skip':sheet(`<h2 style="text-align:center">لا بأس، ما الذي أخذ وقتك اليوم؟</h2><p class="mut" style="text-align:center;margin:0">«${esc(h.title)}» • اختيار سريع، ولا داعي للشرح</p><div class="why">${['tired','busy','ext','forgot'].map(r=>`<button data-act="skipR" data-id="${id}" data-r="${r}">${SKIP[r][0]}</button>`).join('')}</div><button class="btn ghost" style="width:100%" data-act="skipR" data-id="${id}" data-r="none">تخطٍّ بصمت</button>`);return;
+ case'skipR':{const L=lg(t,id,true),r=b.dataset.r;if(S.run&&S.run.id===id)stopRun();L.skip=r;L.done=false;save();close();toast(SKIP[r][1]);break}
+ case'unskip':{const L=lg(t,id,true);delete L.skip;save();openHabit(id);break}
+ case'tipAct':{const hh=S.habits.find(x=>x.id===id);if(hh&&hh.type!=='check'){hh.target=Math.max(1,Math.round(hh.target/2));save();toast(`صار الهدف ${hh.target}${hh.type==='timer'?' دقيقة':''} هذا الأسبوع ✓`)}else if(hh)editHabit(hh,false);if(hh&&hh.type==='check')return;break}
  case'snz':{const d=new Date(Date.now()+15*6e4);S.snz[id]=hm(d);save();toast('سأذكّرك بعد 15 دقيقة');return}
  case'editH':editHabit(h,false);return;
  case'share':{const txt='جرّب تطبيق «دَأْب» لمتابعة عاداتك اليومية ومهامك ويومياتك 🌱';try{if(navigator.share){navigator.share({title:'دَأْب',text:txt,url:SITE}).catch(()=>{});return}}catch(e){}
@@ -439,7 +454,7 @@ function act(b){const a=b.dataset.act,id=b.dataset.id,h=S.habits.find(x=>x.id===
 
 function dayArchive(k){const hs=S.habits.filter(h=>sched(h,k)),p=dayPct(k),tk=S.tasks.filter(x=>x.due===k),n=S.notes[k],M=['😞','😕','😐','🙂','😄'];
  sheet(`<h2>${fdate(k)}</h2>${p!==null&&k<=TD()?`<p class="mut">نسبة الإنجاز: <b>${p}%</b></p>`:''}
- <h3 style="font-size:16px;margin-top:10px">العادات</h3>${hs.map(h=>{const L=lg(k,h.id);return`<div class="task"><span>${esc(h.icon)}</span><span class="sp">${esc(h.title)}${L.sec?` <span class="mut">• ${fdur(L.sec)}</span>`:''}${h.type==='counter'&&L.v?` <span class="mut">• ${L.v}/${h.target}</span>`:''}</span><span class="c ${L.done?'y':k<TD()?'n':'o'}">${L.done?'✓':k<TD()?'✗':''}</span></div>`}).join('')||'<p class="mut">لا عادات مجدولة.</p>'}
+ <h3 style="font-size:16px;margin-top:10px">العادات</h3>${hs.map(h=>{const L=lg(k,h.id);return`<div class="task"><span>${esc(h.icon)}</span><span class="sp">${esc(h.title)}${L.sec?` <span class="mut">• ${fdur(L.sec)}</span>`:''}${h.type==='counter'&&L.v?` <span class="mut">• ${L.v}/${h.target}</span>`:''}</span>${L.done?'<span class="c y">✓</span>':L.skip?`<span class="mut" style="font-size:13px">تخطٍّ${SKIP[L.skip]&&SKIP[L.skip][0]?' • '+SKIP[L.skip][0]:''}</span>`:`<span class="c ${k<TD()?'n':'o'}">${k<TD()?'✗':''}</span>`}</div>`}).join('')||'<p class="mut">لا عادات مجدولة.</p>'}
  ${tk.length?`<h3 style="font-size:16px;margin-top:14px">المهام</h3>${tk.map(x=>`<div class="task"><span class="sp">${esc(x.title)}</span>${x.done?'<span class="g">✓</span>':''}</div>`).join('')}`:''}
  ${n&&(n.text||n.mood)?`<h3 style="font-size:16px;margin-top:14px">اليوميات ${n.mood?M[n.mood-1]:''}</h3><p>${esc(n.text||'')}</p>`:''}
  <button class="btn ghost" style="width:100%;margin-top:12px" data-act="goNote" data-id="${k}">فتح يوميات هذا اليوم</button>`)}
