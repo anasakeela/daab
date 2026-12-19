@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // تحديات «معاً» المشتركة في تطبيق أجندة
+    match /challenges/{code} {
+      // أي شخص لديه رابط التحدي يستطيع قراءته
+      allow get: if true;
+      allow list: if false;
+
+      // إنشاء تحدٍّ جديد بشكل صحيح فقط
+      allow create: if request.resource.data.keys().hasOnly(['title', 'days', 'start', 'mem', 'log', 'created'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 60
+        && request.resource.data.days is int
+        && request.resource.data.days >= 1
+        && request.resource.data.days <= 365
+        && request.resource.data.start is string
+        && request.resource.data.mem is list
+        && request.resource.data.mem.size() <= 50
+        && request.resource.data.log is map;
+
+      // المشاركون يستطيعون فقط الانضمام وتسجيل الإنجاز
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mem', 'log'])
+        && request.resource.data.mem is list
+        && request.resource.data.mem.size() <= 50
+        && request.resource.data.log is map;
+
+      allow delete: if false;
+    }
+
+    // كل ما عدا ذلك مغلق
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

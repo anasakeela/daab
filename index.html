@@ -195,6 +195,17 @@ const fsec=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60
 const fdur=s=>{const m=Math.round(s/60);return m<60?m+' د':Math.floor(m/60)+' س '+(m%60)+' د'};
 const fdate=k=>{const d=pd(k);return WD[d.getDay()]+' '+d.getDate()+' '+MONTHS[d.getMonth()]};
 
+const FB={apiKey:"AIzaSyANR1J3Y41WncsJ_Gla6IIEqOQTneglmqE",authDomain:"ajenda-818e6.firebaseapp.com",projectId:"ajenda-818e6",storageBucket:"ajenda-818e6.firebasestorage.app",messagingSenderId:"643185762136",appId:"1:643185762136:web:ab0e3e42ae3f8c00a64f2d"};
+let db=null,dbP=null;const subs={},live={};
+const loadJs=u=>new Promise((r,j)=>{const x=document.createElement('script');x.src=u;x.onload=r;x.onerror=j;document.head.append(x)});
+function getDb(){if(db)return Promise.resolve(db);if(!dbP)dbP=(async()=>{const b='https://cdn.jsdelivr.net/npm/firebase@10.12.2/';await loadJs(b+'firebase-app-compat.js');await loadJs(b+'firebase-firestore-compat.js');firebase.initializeApp(FB);db=firebase.firestore();return db})().catch(e=>{dbP=null;throw e});return dbP}
+function watch(code){if(subs[code])return;subs[code]=()=>{};getDb().then(()=>{subs[code]=db.collection('challenges').doc(code).onSnapshot(d=>{live[code]=d.exists?d.data():{title:'تحدٍّ محذوف',days:1,start:TD(),mem:[],log:{}};if(tab==='together')render()},()=>{})}).catch(()=>{delete subs[code]})}
+function checkJoin(){const m=location.hash.match(/^#join-([a-z0-9]{4,12})$/);if(!m||!S.user)return;const code=m[1];try{history.replaceState(null,'','#together')}catch(e){}tab='together';render();
+ if(S.ch.some(c=>c.code===code)){toast('أنت مشارك في هذا التحدي');return}
+ sheet('<h2>انضمام إلى تحدٍّ</h2><p class="mut">جارٍ التحميل…</p>');
+ getDb().then(()=>db.collection('challenges').doc(code).get()).then(d=>{if(!d.exists){sheet('<h2>التحدي غير موجود</h2><p class="mut">تأكد من الرابط.</p>');return}const x=d.data();
+  sheet(`<h2>${esc(x.title)}</h2><p class="mut">تحدٍّ لمدة ${x.days} يوماً • المشاركون: ${x.mem.length}</p><form id="jf" data-code="${code}"><div class="fl"><span>من أنت؟</span></div>${x.mem.length?`<div class="chips" style="margin:8px 0">${x.mem.map(n=>`<button type="button" data-act="jn" data-id="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}<input id="jn" value="${esc(x.mem.includes(S.user.name)?'':S.user.name)}" placeholder="اكتب اسمك" maxlength="30" required><button class="btn" style="width:100%;margin-top:14px">انضم إلى التحدي</button></form>`)})
+ .catch(()=>sheet('<h2>تعذّر الاتصال</h2><p class="mut">افتح الرابط من موقع التطبيق مع اتصال بالإنترنت.</p>'))}
 let S,inst=null;const SITE='https://anasakeela.github.io/ajenda/';
 function doInstall(){if(!inst)return;inst.prompt();inst.userChoice.then(r=>{if(r.outcome==='accepted')toast('تم تثبيت أجندة 🎉')}).catch(()=>{});inst=null}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e;try{if(S&&S.user)toast('ثبّت «أجندة» على جهازك كتطبيق',`<button data-act="install">تثبيت الآن</button>`)}catch(x){}});
@@ -257,11 +268,13 @@ function vTasks(){const t=TD(),P={3:'عالية',2:'متوسطة',1:'منخفض�
  <div class="chips" style="margin-top:14px">${[['all','غير المنجزة'],['today','اليوم والمتأخرة'],['done','المكتملة']].map(([k,n])=>`<button class="${taskF===k?'on':''}" data-act="tf" data-id="${k}">${n}</button>`).join('')}</div>
  ${L.map(x=>`<div class="task ${x.done?'dn':''}"><button class="chk ${x.done?'on':''}" data-act="togT" data-id="${x.id}" aria-label="إنجاز">${x.done?'✓':''}</button><span class="sp"><b style="font-weight:500">${esc(x.title)}</b><br><span class="pr p${x.prio}">${P[x.prio]}</span> <span class="mut" style="${!x.done&&x.due&&x.due<t?'color:var(--bad)':''}">${x.due?(x.due===t?'اليوم':fdate(x.due)):'بدون موعد'}</span></span><button class="x" data-act="delT" data-id="${x.id}" aria-label="حذف">✕</button></div>`).join('')||'<p class="mut" style="margin-top:16px">لا توجد مهام هنا.</p>'}${foot()}`}
 
-function vTogether(){const t=TD();return`<div class="row"><h2 style="font-size:24px">معاً</h2><span class="sp"></span><button class="btn" data-act="addC">+ تحدٍّ جديد</button></div><p class="mut">تحديات جماعية مع الأصدقاء أو العائلة. سجّل إنجاز كل مشارك يومياً.</p>
- ${S.ch.map(c=>{const el=Math.min(c.days,Math.floor((pd(t)-pd(c.start))/864e5)+1),sc=c.mem.map((m,i)=>({m,i,s:Object.values(c.log).filter(a=>a.includes(i)).length})).sort((a,b)=>b.s-a.s),td=c.log[t]||[];
- return`<div class="card" style="margin-top:12px"><div class="row"><b style="font-size:18px">${esc(c.title)}</b><span class="sp"></span><button class="x" data-act="delC" data-id="${c.id}" aria-label="حذف التحدي">✕</button></div><div class="mut">اليوم ${Math.max(el,0)} من ${c.days}</div><div class="bar"><i style="width:${Math.max(0,el)/c.days*100}%;background:var(--p)"></i></div>
- ${sc.map((x,r)=>`<div class="mem"><span style="width:26px">${['🥇','🥈','🥉'][r]||r+1}</span><span class="sp">${esc(x.m)} <span class="mut">• ${x.s} يوم</span></span><button class="chk ${td.includes(x.i)?'on':''}" data-act="chk" data-id="${c.id}" data-i="${x.i}" aria-label="إنجاز ${esc(x.m)} اليوم">${td.includes(x.i)?'✓':''}</button></div>`).join('')}
- <button class="btn ghost" style="margin-top:10px;width:100%" data-act="inv" data-id="${c.id}">نسخ رسالة دعوة</button></div>`}).join('')||'<div class="card" style="margin-top:14px;text-align:center"><p style="font-size:40px;margin:0">🤝</p><p>ابدأ تحدياً مثل «ختم جزء عمّ في 30 يوماً» مع عائلتك.</p></div>'}${foot()}`}
+function chView(c){if(c.shared){const d=live[c.code];if(!d)return null;return{title:d.title,days:d.days,start:d.start,mem:d.mem||[],has:(k,n)=>!!(d.log&&d.log[k]&&d.log[k][n])}}return{title:c.title,days:c.days,start:c.start,mem:c.mem,has:(k,n)=>(c.log[k]||[]).includes(c.mem.indexOf(n))}}
+function vTogether(){const t=TD();return`<div class="row"><h2 style="font-size:24px">معاً</h2><span class="sp"></span><button class="btn" data-act="addC">+ تحدٍّ جديد</button></div><p class="mut">تحدَّ أصدقاءك وعائلتك: أرسل لهم رابط التحدي، وكل واحد يسجّل إنجازه من جواله، والجميع يرى التقدم مباشرة.</p>
+ ${S.ch.map(c=>{const v=chView(c);if(!v){if(c.shared)watch(c.code);return`<div class="card" style="margin-top:12px"><span class="mut">جارٍ تحميل التحدي… (تحتاج اتصالاً بالإنترنت)</span></div>`}if(c.shared)watch(c.code);
+ const el=Math.min(v.days,Math.floor((pd(t)-pd(v.start))/864e5)+1),ks=Object.keys(live[c.code]?.log||c.log||{}),sc=v.mem.map((m,i)=>({m,i,s:ks.filter(k=>v.has(k,m)).length})).sort((a,b)=>b.s-a.s);
+ return`<div class="card" style="margin-top:12px"><div class="row"><b style="font-size:18px">${esc(v.title)}</b><span class="sp"></span><button class="x" data-act="delC" data-id="${c.id}" aria-label="حذف التحدي">✕</button></div><div class="mut">${c.shared?'🌐 مشترك • ':''}اليوم ${Math.max(el,0)} من ${v.days}</div><div class="bar"><i style="width:${Math.max(0,el)/v.days*100}%;background:var(--p)"></i></div>
+ ${sc.map((x,r)=>{const dn=v.has(t,x.m),mine=!c.shared||x.m===c.me;return`<div class="mem"><span style="width:26px">${['🥇','🥈','🥉'][r]||r+1}</span><span class="sp">${esc(x.m)}${c.shared&&x.m===c.me?' <b style="color:var(--p);font-size:13px">(أنت)</b>':''} <span class="mut">• ${x.s} يوم</span></span>${mine?`<button class="chk ${dn?'on':''}" data-act="${c.shared?'chkS':'chk'}" data-id="${c.id}" data-i="${x.i}" aria-label="إنجاز ${esc(x.m)} اليوم">${dn?'✓':''}</button>`:`<span class="c ${dn?'y':'o'}" style="width:44px;height:44px;border-radius:14px">${dn?'✓':''}</span>`}</div>`}).join('')||'<p class="mut">لا مشاركين بعد. أرسل الرابط!</p>'}
+ <button class="btn ${c.shared?'':'ghost'}" style="margin-top:10px;width:100%" data-act="inv" data-id="${c.id}">${c.shared?'📤 أرسل رابط التحدي للأصدقاء':'نسخ رسالة دعوة'}</button></div>`}).join('')||'<div class="card" style="margin-top:14px;text-align:center"><p style="font-size:40px;margin:0">🤝</p><p>ابدأ تحدياً مثل «ختم جزء عمّ في 30 يوماً» مع عائلتك.</p></div>'}${foot()}`}
 
 function vNotes(){const n=S.notes[noteK]||{},M=['😞','😕','😐','🙂','😄'];const ks=Object.keys(S.notes).filter(k=>k!==noteK&&(S.notes[k].text||S.notes[k].g?.some(Boolean))).sort().reverse().slice(0,20);
  return`<h2 style="font-size:24px">الملاحظات</h2><p class="mut">أفكارك السريعة، وامتنانك، وتقييم يومك. يُحفظ كل شيء تلقائياً.</p>
@@ -297,7 +310,7 @@ function render(){$('#nav').innerHTML=TABS.map(([k,n,p])=>`<button class="${tab=
 function welcome(){let av=AV[0],col=COLORS[0][1];const w=$('#wel');w.hidden=false;
  const draw=()=>{w.innerHTML=`<div class="box"><h1>أجندة</h1><p class="mut">عاداتك، مهامك، ويومياتك في مكان واحد.</p><form id="wf"><label class="fl" style="text-align:start"><span>ما اسمك؟</span><input id="wn" placeholder="مثلاً: سلطان" required maxlength="30"></label><div class="fl" style="text-align:start"><span>اختر صورتك الرمزية</span></div><div class="av">${AV.map(a=>`<button type="button" class="${a===av?'on':''}" data-av="${a}">${a}</button>`).join('')}</div><div class="fl" style="text-align:start"><span>لونك المفضل</span></div><div class="chips sw" style="justify-content:center;margin:10px 0 20px">${COLORS.map(([n,c])=>`<button type="button" class="${c===col?'on':''}" data-col="${c}" style="background:${c}" aria-label="${n}"></button>`).join('')}</div><button class="btn" style="width:100%;font-size:18px;background:${col}">ابدأ رحلتك</button></form></div>`};
  draw();w.onclick=e=>{const a=e.target.closest('[data-av]'),c=e.target.closest('[data-col]');if(!a&&!c)return;const nm=$('#wn').value;if(a)av=a.dataset.av;if(c)col=c.dataset.col;draw();$('#wn').value=nm};
- w.onsubmit=e=>{e.preventDefault();S.user={name:$('#wn').value.trim(),avatar:av,color:col,dark:false,eve:'21:00',created:TD()};if(!S.habits.length)S.habits=DEF.map(i=>mkHabit(TPL[i]));if(!S.rewards.length)S.rewards=[{id:uid(),title:'كوب قهوة مع كتاب',pct:100}];save();lastPct=dayPct(TD());render()}}
+ w.onsubmit=e=>{e.preventDefault();S.user={name:$('#wn').value.trim(),avatar:av,color:col,dark:false,eve:'21:00',created:TD()};if(!S.habits.length)S.habits=DEF.map(i=>mkHabit(TPL[i]));if(!S.rewards.length)S.rewards=[{id:uid(),title:'كوب قهوة مع كتاب',pct:100}];save();lastPct=dayPct(TD());render();checkJoin()}}
 
 function sheet(h){$('#sh').innerHTML=h;$('#ov').hidden=false}
 function close(){$('#ov').hidden=true}
@@ -377,6 +390,7 @@ function act(b){const a=b.dataset.act,id=b.dataset.id,h=S.habits.find(x=>x.id===
  case'share':{const txt='جرّب تطبيق «أجندة» لمتابعة عاداتك اليومية ومهامك ويومياتك 🌱';try{if(navigator.share){navigator.share({title:'أجندة',text:txt,url:SITE}).catch(()=>{});return}}catch(e){}
   sheet(`<h2>أرسله لصديق</h2><p class="mut">شارك رابط التطبيق مع من تحب:</p><p dir="ltr" style="text-align:center;font-weight:600;word-break:break-all">${SITE}</p><a class="btn" style="display:block;text-align:center;text-decoration:none;background:#25a244" href="https://wa.me/?text=${encodeURIComponent(txt+'\n'+SITE)}" target="_blank" rel="noopener">إرسال عبر واتساب</a><button class="btn ghost" style="width:100%;margin-top:8px" data-act="cpl">نسخ الرابط</button>`);return}
  case'cpl':copy(SITE,'نُسخ الرابط ✓');return;
+ case'cpi':{const c=S.ch.find(c=>c.id===id);copy(SITE+'#join-'+c.code,'نُسخ رابط التحدي ✓');return}
  case'fb':{sheet(`<h2>أرسل ملاحظاتك</h2><p class="mut">رأيك يساعد في تحسين «أجندة». اكتب اقتراحك أو المشكلة التي واجهتك، وتصل رسالتك إلى معدّ التطبيق عبر واتساب.</p><textarea id="fbt" rows="6" placeholder="اكتب ملاحظتك هنا…"></textarea><a id="fba" class="btn" style="display:block;text-align:center;text-decoration:none;background:#25a244;margin-top:10px" href="#" target="_blank" rel="noopener">إرسال عبر واتساب</a><p class="mut" style="text-align:center;margin-top:10px">أو راسل مباشرة: <span dir="ltr">+970 597 198 376</span></p>`);
   const t=$('#fbt'),a=$('#fba'),up=()=>{a.href='https://wa.me/970597198376?text='+encodeURIComponent('ملاحظة على تطبيق أجندة:\n'+t.value.trim())};up();t.oninput=up;return}
  case'install':{if(matchMedia('(display-mode: standalone)').matches||navigator.standalone){toast('التطبيق مثبّت على جهازك ✓');return}
@@ -398,10 +412,15 @@ function act(b){const a=b.dataset.act,id=b.dataset.id,h=S.habits.find(x=>x.id===
  case'tf':taskF=id;break;
  case'togT':{const x=S.tasks.find(x=>x.id===id);x.done=!x.done;save();break}
  case'delT':S.tasks=S.tasks.filter(x=>x.id!==id);save();break;
- case'addC':sheet(`<h2>تحدٍّ جماعي جديد</h2><form id="cf"><label class="fl"><span>عنوان التحدي</span><input id="ct" placeholder="مثلاً: قراءة صفحة يومياً" required maxlength="50"></label><label class="fl"><span>المدة بالأيام</span><input id="cd" type="number" min="1" max="365" value="30"></label><label class="fl"><span>المشاركون (افصل بفاصلة)</span><input id="cm" value="${esc(S.user.name)}، " placeholder="سلطان، أحمد، فاطمة"></label><button class="btn" style="width:100%;margin-top:16px">ابدأ التحدي</button></form>`);return;
- case'delC':if(b.dataset.ok){S.ch=S.ch.filter(c=>c.id!==id);save();break}b.dataset.ok=1;b.textContent='تأكيد؟';return;
+ case'addC':sheet(`<h2>تحدٍّ جماعي جديد</h2><form id="cf"><label class="fl"><span>عنوان التحدي</span><input id="ct" placeholder="مثلاً: قراءة صفحة يومياً" required maxlength="50"></label><label class="fl"><span>المدة بالأيام</span><input id="cd" type="number" min="1" max="365" value="30"></label><label class="fl"><span>اسمك في التحدي</span><input id="cm" value="${esc(S.user.name)}" maxlength="30" required></label><p class="mut">بعد الإنشاء أرسل الرابط لأصدقائك، وكل واحد ينضم باسمه من جواله.</p><button class="btn" style="width:100%;margin-top:10px">ابدأ التحدي</button></form>`);return;
+ case'delC':if(b.dataset.ok){const c=S.ch.find(c=>c.id===id);if(c&&c.code&&subs[c.code]){subs[c.code]();delete subs[c.code]}S.ch=S.ch.filter(c=>c.id!==id);save();break}b.dataset.ok=1;b.textContent='تأكيد؟';return;
  case'chk':{const c=S.ch.find(c=>c.id===id),i=+b.dataset.i,l=c.log[t]=c.log[t]||[];c.log[t]=l.includes(i)?l.filter(x=>x!==i):[...l,i];save();break}
- case'inv':{const c=S.ch.find(c=>c.id===id);copy(`انضم إليّ في تحدي «${c.title}» لمدة ${c.days} يوماً على تطبيق أجندة! لنلتزم معاً 💪`,'نُسخت رسالة الدعوة');return}
+ case'chkS':{const c=S.ch.find(c=>c.id===id),d=live[c.code];if(!d||!db){toast('لا يوجد اتصال بالإنترنت');return}const on=!(d.log&&d.log[t]&&d.log[t][c.me]);d.log=d.log||{};d.log[t]=d.log[t]||{};if(on)d.log[t][c.me]=true;else delete d.log[t][c.me];
+  db.collection('challenges').doc(c.code).update(new firebase.firestore.FieldPath('log',t,c.me),on?true:firebase.firestore.FieldValue.delete()).catch(()=>toast('تعذّر الحفظ، تحقق من الاتصال'));if(on)toast('أحسنت! سُجّل إنجازك ✓');break}
+ case'jn':$('#jn').value=id;return;
+ case'inv':{const c=S.ch.find(c=>c.id===id);if(c.shared){const d=live[c.code]||{},url=SITE+'#join-'+c.code,txt=`انضم إليّ في تحدي «${d.title||''}» لمدة ${d.days||''} يوماً على تطبيق أجندة 💪`;try{if(navigator.share){navigator.share({title:'تحدي أجندة',text:txt,url}).catch(()=>{});return}}catch(e){}
+  sheet(`<h2>أرسل رابط التحدي</h2><p class="mut">كل من يفتح الرابط ينضم باسمه، ويرى الجميع التقدم مباشرة.</p><p dir="ltr" style="text-align:center;font-weight:600;word-break:break-all">${url}</p><a class="btn" style="display:block;text-align:center;text-decoration:none;background:#25a244" href="https://wa.me/?text=${encodeURIComponent(txt+'\n'+url)}" target="_blank" rel="noopener">إرسال عبر واتساب</a><button class="btn ghost" style="width:100%;margin-top:8px" data-act="cpi" data-id="${c.id}">نسخ الرابط</button>`);return}
+  copy(`انضم إليّ في تحدي «${c.title}» لمدة ${c.days} يوماً على تطبيق أجندة! لنلتزم معاً 💪`,'نُسخت رسالة الدعوة');return}
  case'mood':{const n=S.notes[noteK]=S.notes[noteK]||{};n.mood=+id;save();break}
  case'openN':noteK=id;scrollTo(0,0);break;
  case'calM':calM=new Date(calM.getFullYear(),calM.getMonth()+ +id,1);break;
@@ -432,17 +451,22 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='nf'){const v=$('#nn').value.trim();if(v){S.user.name=v;save()}close();render();return}
  if(f.id==='tf'){S.tasks.push({id:uid(),title:$('#tt').value.trim(),due:$('#tdue').value,prio:+$('#tpr').value,done:false});save();render();$('#tt')?.focus()}
  if(f.id==='rf'){S.rewards.push({id:uid(),title:$('#rt').value.trim(),pct:+$('#rp .on').dataset.p});save();close();render()}
- if(f.id==='cf'){const mem=$('#cm').value.split(/[،,]/).map(s=>s.trim()).filter(Boolean);if(!mem.length)mem.push(S.user.name);S.ch.push({id:uid(),title:$('#ct').value.trim(),days:Math.max(1,+$('#cd').value||30),start:TD(),mem,log:{}});save();close();render()}});
+ if(f.id==='cf'){const me=($('#cm').value.trim()||S.user.name).slice(0,30),title=$('#ct').value.trim().slice(0,60),days=Math.min(365,Math.max(1,+$('#cd').value||30)),btn=f.querySelector('.btn');btn.disabled=true;btn.textContent='جارٍ الإنشاء…';
+  const code=[...crypto.getRandomValues(new Uint8Array(8))].map(x=>'abcdefghjkmnpqrstuvwxyz23456789'[x%31]).join('');
+  Promise.race([getDb(),new Promise((_,j)=>setTimeout(j,8000))]).then(()=>db.collection('challenges').doc(code).set({title,days,start:TD(),mem:[me],log:{},created:firebase.firestore.FieldValue.serverTimestamp()})).then(()=>{const c={id:code,code,me,shared:true};S.ch.push(c);live[code]={title,days,start:TD(),mem:[me],log:{}};save();watch(code);close();render();act({dataset:{act:'inv',id:code}})})
+  .catch(()=>{S.ch.push({id:uid(),title,days,start:TD(),mem:[me],log:{}});save();close();render();toast('تعذّر الاتصال بالإنترنت، فأُنشئ التحدي على جهازك فقط')})}
+ if(f.id==='jf'){const n=$('#jn').value.trim().slice(0,30),code=f.dataset.code;if(!n)return;const btn=f.querySelector('.btn');btn.disabled=true;
+  db.collection('challenges').doc(code).update({mem:firebase.firestore.FieldValue.arrayUnion(n)}).then(()=>{S.ch=S.ch.filter(c=>c.code!==code);S.ch.push({id:code,code,me:n,shared:true});save();watch(code);tab='together';close();render();toast('انضممت إلى التحدي 🎉')}).catch(()=>{btn.disabled=false;toast('تعذّر الانضمام، تحقق من الاتصال')})}});
 document.addEventListener('input',e=>{const x=e.target;if(tab!=='notes'||!x.closest('#view'))return;const n=S.notes[noteK]=S.notes[noteK]||{};if(x.id==='ntx')n.text=x.value;if(x.dataset.g){n.g=n.g||['','',''];n.g[+x.dataset.g]=x.value}save()});
 document.addEventListener('change',e=>{if(e.target.id==='nk'&&e.target.value){noteK=e.target.value;render()}});
-addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(TABS.some(x=>x[0]===t)){tab=t;render()}});
+addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(TABS.some(x=>x[0]===t)){tab=t;render()}checkJoin()});
 
 let day=TD();
 setInterval(()=>{if(!S.user)return;const l=$('#left');if(l)l.textContent=left();if(S.run){const h=S.habits.find(x=>x.id===S.run.id),el=h&&$('#t-'+h.id);if(el)el.textContent=fsec(runSec(h));if(h&&runSec(h)>=h.target*60&&!lg(TD(),h.id).done){stopRun();toast(`أحسنت! أتممت ${h.target} دقيقة من «${esc(h.title)}» ✓`);render()}}
  if(TD()!==day){if(S.run&&S.run.k!==TD())stopRun();day=TD();render()}},1000);
 setInterval(tickRem,20000);
 lastPct=S.user?dayPct(TD()):null;
-render();if(S.user)tickRem();
+render();if(S.user)tickRem();checkJoin();
 }
 </script>
 </body>
